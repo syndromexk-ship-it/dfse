@@ -22,11 +22,11 @@ def show_tarot_modal(user_name, result_text, card_name_en):
     st.markdown("---")
     
     # 3-1. [무료 이미지 생성 연동] Pollinations AI를 활용한 타로 카드 이미지 출력
-    # AI가 지어낸 카드 이름을 URL 인코딩하여 무료 이미지 생성 서버로 전달합니다.
     encoded_prompt = urllib.parse.quote(f"tarot card of {card_name_en}, mystical, vector art, flat design, colorful")
     image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=400&height=500&nologo=true"
     
-    col_img, col_txt = st.columns()
+    # 좌우 컬럼을 1:1.2 비율로 쪼갭니다.
+    col_img, col_txt = st.columns([1, 1.2])
     
     with col_img:
         # 생성된 타로 카드를 좌측에 멋지게 렌더링
@@ -55,9 +55,9 @@ def show_tarot_modal(user_name, result_text, card_name_en):
     if st.button("🍀 행운을 받고 창 닫기", use_container_width=True):
         st.rerun()
 
-# 4. 사용자 입력 UI
+# 4. 사용자 입력 UI (st.columns 인자 오류 수정 완료)
 with st.container(border=True):
-    col1, col2 = st.columns()
+    col1, col2 = st.columns([1, 2])  # 👈 [1, 2] 비율 인자를 안전하게 명시했습니다!
     with col1:
         name = st.text_input("이름 (또는 닉네임)", placeholder="예: 디자인노예 김창수")
     with col2:
@@ -112,7 +112,7 @@ if submit_btn:
                 card_name_en = "mystical tarot card"
                 if "[CARD_NAME_EN]:" in raw_result:
                     parts = raw_result.split("[CARD_NAME_EN]:")
-                    sub_parts = parts.split("###")
+                    sub_parts = parts[1].split("###")
                     card_name_en = sub_parts[0].strip()
                     main_result = "###" + "###".join(sub_parts[1:])
                 else:
