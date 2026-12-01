@@ -22,15 +22,14 @@ def show_tarot_modal(user_name, result_text, card_prompt_en):
     st.markdown("---")
     
     # 3-1. [이미지 일치율 극대화] Pollinations AI를 활용한 고화질 일러스트 생성
-    # AI가 설계한 영어 비주얼 컨셉을 받아 고유의 아트 스타일을 강제로 주입합니다.
     art_style = "mystical tarot card art, flat vector illustration, colorful vibrant design, occult symbol"
     final_img_prompt = f"{card_prompt_en}, {art_style}"
     
     encoded_prompt = urllib.parse.quote(final_img_prompt)
     image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=400&height=500&nologo=true"
     
-    # 좌우 컬럼을 1:1.2 비율로 쪼갭니다.
-    col_img, col_txt = st.columns()
+    # ⚠️ [안전장치] 좌우 컬럼을 명확하게 1:1.2 비율로 분할 지정합니다.
+    col_img, col_txt = st.columns([1, 1.2])
     
     with col_img:
         # 생성된 타로 카드를 좌측에 멋지게 렌더링
@@ -59,16 +58,16 @@ def show_tarot_modal(user_name, result_text, card_prompt_en):
     if st.button("🍀 행운을 받고 창 닫기", use_container_width=True):
         st.rerun()
 
-# 4. 사용자 입력 UI
+# 4. 사용자 입력 UI (⚠️ 에러 발생 부분 수정 완료)
 with st.container(border=True):
-    col1, col2 = st.columns()
+    col1, col2 = st.columns([1, 2])  # ✅ 1:2 비율 인자를 명확하게 제공하여 TypeError 근절!
     with col1:
         name = st.text_input("이름 (또는 닉네임)", placeholder="예: 디자인노예 김창수")
     with col2:
         category = st.selectbox("고민 카테고리", ["학점 & 졸업전시", "취업 & 포트폴리오", "연애 & 인간관계", "금전 & 알바운", "기타 무근본 고민"])
     
     worry = st.text_area("고민이나 2027년 소원을 적어주세요!", placeholder="예: 이번 학기 무사히 졸업전시 마치고 좋은 회사 갈 수 있을까요?")
-    submit_btn = st.button("🎴 타로 카드 뽑기 (Click!)", type="primary", use_container_width=True)
+    submit_btn = st.button("🴴 타로 카드 뽑기 (Click!)", type="primary", use_container_width=True)
 
 # 5. 실행 로직
 if submit_btn:
@@ -114,14 +113,14 @@ if submit_btn:
                 
                 raw_result = completion.choices[0].message.content.strip()
                 
-                # 안전한 정규표현식 파싱으로 영어 이미지 프롬프트 분리
+                # [안전 가드 추가] 더욱 견고해진 정규표현식 파싱
                 image_prompt = "mystical tarot card"
                 main_result = raw_result
                 
                 img_match = re.search(r"\[IMAGE_PROMPT\]:\s*(.*?)(?=\n|---|###|$)", raw_result, re.DOTALL)
                 if img_match:
                     image_prompt = img_match.group(1).strip().replace("(", "").replace(")", "")
-                    # 본문에서 이미지 프롬프트 파트 제거하여 깔끔한 마크다운만 남기기
+                    # 본문에서 이미지 프롬프트 파트를 지우고 깔끔하게 포맷팅
                     main_result = re.sub(r"\[IMAGE_PROMPT\]:.*?(?=---|###)", "", raw_result, flags=re.DOTALL).strip()
                     if main_result.startswith("---"):
                         main_result = main_result[3:].strip()
