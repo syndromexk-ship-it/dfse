@@ -1,95 +1,100 @@
 import streamlit as st
 from groq import Groq
+import re
 
-# 1. 페이지 기본 설정
-st.set_page_config(page_title="Groq AI 디자인 챗봇", page_icon="💬", layout="centered")
+# 1. 페이지 설정
+st.set_page_config(page_title="2027 무근본 타로", page_icon="🔮", layout="centered")
 
-st.title("💬 Groq AI 크리에이티브 챗봇")
-st.caption("🚀 Powered by Groq LPU System | 홍익대학교 디자인 & 파이썬 코딩 멘토")
+st.title("🔮 2027 무근본 디자이너 타로점")
+st.write("고민을 적어주시면, AI 타로 마스터가 **세상에 없던 타로 카드**와 **행운의 컬러**를 팝업으로 처방해 드립니다!")
 
-# 2. 고정 모델 설정
-FIXED_MODEL = "qwen/qwen3.8-27b"
+# 2. API Key 보안 로드 (Streamlit Secrets 또는 사이드바 입력 둘 다 지원)
+groq_api_key = st.secrets.get("GROQ_API_KEY", "")
+if not groq_api_key:
+    with st.sidebar:
+        groq_api_key = st.text_input("🔑 Groq API Key 입력", type="password")
+        st.caption("Secrets 설정이 없을 때만 입력창이 나타납니다.")
 
-# 3. [보안 핵심] Secrets에서 API Key를 자동으로 안전하게 가져오기
-# 로컬과 클라우드 배포 환경 양쪽 모두에서 st.secrets["GROQ_API_KEY"]를 감지합니다.
-if "GROQ_API_KEY" in st.secrets:
-    groq_api_key = st.secrets["GROQ_API_KEY"]
-else:
-    # 혹시 세팅이 안 된 경우 사용자에게 에러 대신 친절한 가이드 표시
-    st.error("🔑 API Key가 설정되지 않았습니다. 사이드바 혹은 Secrets 설정을 확인해 주세요.")
-    st.info("💡 로컬 환경인 경우: `.streamlit/secrets.toml` 파일에 `GROQ_API_KEY = '내_키'`를 작성하세요.")
-    st.info("💡 스트림릿 클라우드인 경우: [Manage App] -> [Settings] -> [Secrets]에 키를 입력하세요.")
-    st.stop()
-
-# 4. 사이드바 설정 (API Key 입력창 제거됨 🔐)
-with st.sidebar:
-    st.header("⚙️ 환경 설정")
-    st.text_input("사용 중인 AI 모델", value=FIXED_MODEL, disabled=True)
-    st.success("🔑 API Key가 Secrets를 통해 안전하게 연결되었습니다.")
-    
+# 3. [핵심 기능] 결과를 띄워줄 텍스트 모달(팝업) 정의
+@st.dialog("🎴 당신을 위한 2027 타로 & 컬러 처방전")
+def show_tarot_modal(user_name, result_text):
+    st.subheader(f"✨ {user_name}님의 점괘가 도착했습니다!")
     st.markdown("---")
-    st.header("🎭 AI 페르소나 설정")
-    system_prompt = st.text_area(
-        "AI의 역할을 정의해 보세요:",
-        value=(
-            "너는 홍익대학교 디자인 전공 학생들을 돕는 친절하고 창의적인 'AI 디자인 & 파이썬 멘토'야. "
-            "시각 디자인, 컬러 팔레트, 타이포그래피, UI/UX 아이디어뿐만 아니라 "
-            "디자인을 구현하기 위한 파이썬 코드도 알기 쉽게 설명해 줘."
-        ),
-        height=150
-    )
     
+    # AI가 생성한 텍스트 출력
+    st.markdown(result_text)
+    
+    # 텍스트 안에 포함된 HEX 컬러코드(#XXXXXX)를 자동으로 찾아서 예쁜 컬러칩으로 보여주기
+    hex_codes = re.findall(r'#[0-9a-fA-F]{6}', result_text)
+    if hex_codes:
+        st.markdown("---")
+        st.caption("🎨 **AI가 추출한 오늘의 행운 컬러칩**")
+        cols = st.columns(len(hex_codes[:3])) # 최대 3개까지 표시
+        for idx, color in enumerate(hex_codes[:3]):
+            with cols[idx]:
+                st.markdown(
+                    f"<div style='background-color:{color}; height:60px; border-radius:8px; "
+                    f"display:flex; align-items:center; justify-content:center; color:#fff; "
+                    f"font-weight:bold; text-shadow: 0 1px 3px rgba(0,0,0,0.8);'>{color}</div>",
+                    unsafe_allow_html=True
+                )
+
     st.markdown("---")
-    if st.button("🗑️ 대화 내용 초기화", use_container_width=True):
-        st.session_state.messages = []
+    if st.button("🍀 행운을 받고 창 닫기", use_container_width=True):
         st.rerun()
 
-# 5. 대화 기록(Session State) 초기화
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {
-            "role": "assistant",
-            "content": "안녕하세요! 디자인 아이디어 브레인스토밍부터 파이썬 코드 작성까지 무엇이든 물어보세요. 어떤 작업을 도와드릴까요? 🎨"
-        }
-    ]
+# 4. 메인 화면 사용자 입력 폼
+with st.container(border=True):
+    col1, col2 = st.columns([1, 2])
+    with col1:
+        name = st.text_input("이름 (또는 닉네임)", placeholder="예: 야근요정 김창수")
+    with col2:
+        category = st.selectbox("고민 카테고리", ["학점 & 졸업전시", "취업 & 포트폴리오", "연애 & 인간관계", "금전 & 알바운", "기타 무근본 고민"])
+    
+    worry = st.text_area("현재 가장 큰 고민이나 2027년 소원을 적어주세요!", placeholder="예: 이번 기말 과제 무사히 끝내고 방학 때 놀러 갈 수 있을까요?")
+    
+    submit_btn = st.button("🎴 타로 카드 뽑기 (Click!)", type="primary", use_container_width=True)
 
-# 6. 화면에 기존 대화 기록 출력
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-
-# 7. 사용자 채팅 입력 및 AI 응답 처리
-if prompt := st.chat_input("메시지를 입력하세요..."):
-    # 7-1. 사용자 메시지 화면 표시 및 세션 저장
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-
-    # 7-2. Groq API 호출하여 AI 응답 생성
-    with st.chat_message("assistant"):
-        with st.spinner("생각하는 중..."):
+# 5. 버튼 클릭 시 AI 호출 및 모달 실행
+if submit_btn:
+    if not groq_api_key:
+        st.warning("⚠️ 먼저 API Key를 설정해 주세요!")
+    elif not name or not worry:
+        st.warning("⚠️ 이름과 고민 내용을 모두 적어주세요!")
+    else:
+        with st.spinner("🔮 우주의 기운과 픽셀을 모아 카드를 섞는 중입니다..."):
             try:
-                # 안전하게 확보한 키로 Groq 클라이언트 실행
                 client = Groq(api_key=groq_api_key)
                 
-                # 시스템 프롬프트 + 이전 대화 내역 결합
-                api_messages = [{"role": "system", "content": system_prompt}]
-                for m in st.session_state.messages:
-                    api_messages.append({"role": m["role"], "content": m["content"]})
+                system_prompt = """
+                너는 디자인 전공 학생들의 마음을 꿰뚫어 보는 유머러스하고 힙한 '무근본 AI 타로 마스터'야.
+                사용자의 고민을 듣고, 세상에 없던 웃기고 기발한 타로 카드를 하나 지어내서 점괘를 봐줘.
+                (예: '저장 안 한 포토샵 카드', '교수님의 빨간펜 카드', '무한 수정의 뫼비우스 카드', '갑분싸 폰트 깨짐 카드' 등)
+
+                반드시 아래 양식(마크다운)으로만 대답해라:
+                ### 🃏 뽑힌 카드: [기발하고 웃긴 카드 이름] (한 줄 상징 이모지 조합)
+                * **카드 설명:** 이 카드가 어떤 상황인지 재치 있게 1~2줄로 묘사
+                * **2027 운세 풀이:** 사용자의 고민에 대해 뼈를 때리면서도 따뜻한 위로와 현실적인 조언을 유머러스하게 3~4줄로 풀이
+                * **🎨 행운의 컬러 처방:** 디자이너답게 이 운세를 개척해 줄 행운의 색상 이름과 정확한 HEX 코드(예: #FF5733) 2가지를 추천하고 이유를 덧붙여라.
+                * **🍀 행운의 아이템:** 주변에서 쉽게 볼 수 있는 엉뚱하고 귀여운 행운 아이템 1가지 추천
+                """
                 
-                # Qwen 3.8 27B 모델 호출
+                user_message = f"이름: {name} / 카테고리: {category} / 고민: {worry}"
+                
                 completion = client.chat.completions.create(
-                    model=FIXED_MODEL,
-                    messages=api_messages,
-                    temperature=0.7,
-                    max_tokens=2048,
+                    model="openai/gpt-oss-20b", # 빠르고 안정적인 최신 기본 모델
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_message}
+                    ],
+                    temperature=0.85, # 창의적이고 웃긴 답변을 위해 온도를 살짝 높임
+                    max_tokens=1024,
                 )
                 
-                clean_response = completion.choices[0].message.content.strip()
-
-                # 최종 응답 출력 및 세션에 저장
-                st.markdown(clean_response)
-                st.session_state.messages.append({"role": "assistant", "content": clean_response})
-
+                result = completion.choices[0].message.content.strip()
+                
+                # 결과 텍스트를 모달 팝업으로 띄우기!
+                show_tarot_modal(name, result)
+                
             except Exception as e:
                 st.error(f"에러가 발생했습니다: {e}")
