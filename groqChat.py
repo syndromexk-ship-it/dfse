@@ -7,17 +7,25 @@ st.set_page_config(page_title="Groq AI 디자인 챗봇", page_icon="💬", layo
 st.title("💬 Groq AI 크리에이티브 챗봇")
 st.caption("🚀 Powered by Groq LPU System | 홍익대학교 디자인 & 파이썬 코딩 멘토")
 
-# 2. 사이드바 설정 (API Key 및 모델/페르소나 변경)
+# 2. 고정 모델 설정
+FIXED_MODEL = "qwen/qwen3.8-27b"
+
+# 3. [보안 핵심] Secrets에서 API Key를 자동으로 안전하게 가져오기
+# 로컬과 클라우드 배포 환경 양쪽 모두에서 st.secrets["GROQ_API_KEY"]를 감지합니다.
+if "GROQ_API_KEY" in st.secrets:
+    groq_api_key = st.secrets["GROQ_API_KEY"]
+else:
+    # 혹시 세팅이 안 된 경우 사용자에게 에러 대신 친절한 가이드 표시
+    st.error("🔑 API Key가 설정되지 않았습니다. 사이드바 혹은 Secrets 설정을 확인해 주세요.")
+    st.info("💡 로컬 환경인 경우: `.streamlit/secrets.toml` 파일에 `GROQ_API_KEY = '내_키'`를 작성하세요.")
+    st.info("💡 스트림릿 클라우드인 경우: [Manage App] -> [Settings] -> [Secrets]에 키를 입력하세요.")
+    st.stop()
+
+# 4. 사이드바 설정 (API Key 입력창 제거됨 🔐)
 with st.sidebar:
-    st.header("🔑 기본 설정")
-    groq_api_key = st.text_input("Groq API Key를 입력하세요", type="password")
-    
-    # 2026년 현재 사용 가능한 최신 모델 라인업으로 구성
-    model_options = [
-        "openai/gpt-oss-20b",  # Llama 3.1 8B의 공식 초고속 대체 모델
-        "qwen/qwen3.8-27b",    # 고성능 추론 및 코딩용 모델
-    ]
-    selected_model = st.selectbox("사용할 AI 모델 선택", model_options, index=0)
+    st.header("⚙️ 환경 설정")
+    st.text_input("사용 중인 AI 모델", value=FIXED_MODEL, disabled=True)
+    st.success("🔑 API Key가 Secrets를 통해 안전하게 연결되었습니다.")
     
     st.markdown("---")
     st.header("🎭 AI 페르소나 설정")
@@ -36,7 +44,7 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
 
-# 3. 대화 기록(Session State) 초기화
+# 5. 대화 기록(Session State) 초기화
 if "messages" not in st.session_state:
     st.session_state.messages = [
         {
@@ -45,28 +53,23 @@ if "messages" not in st.session_state:
         }
     ]
 
-# 4. 화면에 기존 대화 기록 출력
+# 6. 화면에 기존 대화 기록 출력
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# 5. 사용자 채팅 입력 및 AI 응답 처리
-if prompt := st.chat_input("메시지를 입력하세요... (예: 바우하우스 스타일의 컬러 팔레트 추천해 줘)"):
-    
-    # API 키 확인
-    if not groq_api_key:
-        st.warning("⚠️ 먼저 왼쪽 사이드바에 Groq API Key를 입력해 주세요!")
-        st.stop()
-
-    # 5-1. 사용자 메시지 화면 표시 및 세션 저장
+# 7. 사용자 채팅 입력 및 AI 응답 처리
+if prompt := st.chat_input("메시지를 입력하세요..."):
+    # 7-1. 사용자 메시지 화면 표시 및 세션 저장
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    # 5-2. Groq API 호출하여 AI 응답 생성
+    # 7-2. Groq API 호출하여 AI 응답 생성
     with st.chat_message("assistant"):
-        with st.spinner(f"{selected_model} 모델이 생각하는 중..."):
+        with st.spinner("생각하는 중..."):
             try:
+                # 안전하게 확보한 키로 Groq 클라이언트 실행
                 client = Groq(api_key=groq_api_key)
                 
                 # 시스템 프롬프트 + 이전 대화 내역 결합
@@ -74,9 +77,9 @@ if prompt := st.chat_input("메시지를 입력하세요... (예: 바우하우�
                 for m in st.session_state.messages:
                     api_messages.append({"role": m["role"], "content": m["content"]})
                 
-                # 선택된 모델로 동적 호출
+                # Qwen 3.8 27B 모델 호출
                 completion = client.chat.completions.create(
-                    model=selected_model,
+                    model=FIXED_MODEL,
                     messages=api_messages,
                     temperature=0.7,
                     max_tokens=2048,
