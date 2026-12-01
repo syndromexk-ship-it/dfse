@@ -17,16 +17,20 @@ if not groq_api_key:
 
 # 3. [핵심 기능] 이미지가 추가된 타로 결과 모달(팝업) 정의
 @st.dialog("🎴 당신을 위한 2027 타로 & 컬러 처방전")
-def show_tarot_modal(user_name, result_text, card_name_en):
+def show_tarot_modal(user_name, result_text, card_prompt_en):
     st.subheader(f"✨ {user_name}님의 점괘가 도착했습니다!")
     st.markdown("---")
     
-    # 3-1. [무료 이미지 생성 연동] Pollinations AI를 활용한 타로 카드 이미지 출력
-    encoded_prompt = urllib.parse.quote(f"tarot card of {card_name_en}, mystical, vector art, flat design, colorful")
+    # 3-1. [이미지 일치율 극대화] Pollinations AI를 활용한 고화질 일러스트 생성
+    # AI가 설계한 영어 비주얼 컨셉을 받아 고유의 아트 스타일을 강제로 주입합니다.
+    art_style = "mystical tarot card art, flat vector illustration, colorful vibrant design, occult symbol"
+    final_img_prompt = f"{card_prompt_en}, {art_style}"
+    
+    encoded_prompt = urllib.parse.quote(final_img_prompt)
     image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=400&height=500&nologo=true"
     
     # 좌우 컬럼을 1:1.2 비율로 쪼갭니다.
-    col_img, col_txt = st.columns([1, 1.2])
+    col_img, col_txt = st.columns()
     
     with col_img:
         # 생성된 타로 카드를 좌측에 멋지게 렌더링
@@ -55,9 +59,9 @@ def show_tarot_modal(user_name, result_text, card_name_en):
     if st.button("🍀 행운을 받고 창 닫기", use_container_width=True):
         st.rerun()
 
-# 4. 사용자 입력 UI (st.columns 인자 오류 수정 완료)
+# 4. 사용자 입력 UI
 with st.container(border=True):
-    col1, col2 = st.columns([1, 2])  # 👈 [1, 2] 비율 인자를 안전하게 명시했습니다!
+    col1, col2 = st.columns()
     with col1:
         name = st.text_input("이름 (또는 닉네임)", placeholder="예: 디자인노예 김창수")
     with col2:
@@ -77,15 +81,17 @@ if submit_btn:
             try:
                 client = Groq(api_key=groq_api_key)
                 
-                # 이미지 생성을 위해 카드 이름(영어)을 따로 출력하도록 시스템 프롬프트 보강
+                # AI가 카드 본문과 이미지용 영어 프롬프트를 명확히 구분하도록 프롬프트 개량
                 system_prompt = """
                 너는 디자인 전공 학생들의 마음을 꿰뚫어 보는 유머러스하고 힙한 '무근본 AI 타로 마스터'야.
                 사용자의 고민을 듣고, 세상에 없던 웃기고 기발한 타로 카드를 하나 지어내서 점괘를 봐줘.
                 (예: '저장 안 한 포토샵 카드', '교수님의 빨간펜 카드', '무수정 시안의 늪 카드' 등)
 
-                반드시 아래 양식(마크다운)으로만 대답해라. 다른 설명은 금지한다.
+                반드시 아래 양식을 정확하게 지켜서 대답해라. 텍스트 앞뒤에 불필요한 사족은 일체 생략해라.
+
+                [IMAGE_PROMPT]: (여기에 타로 카드 일러스트에 들어갈 핵심 오브젝트들을 쉼표로 구분한 영어 키워드 3~4개만 적어줘. 예: broken software window, glowing key, hourglass, minimalist vector)
                 
-                [CARD_NAME_EN]: (이미지 생성을 위해 카드의 비주얼 컨셉을 영단어 3~4개로만 짧게 표현해라. 예: broken photoshop window, crying designer)
+                ---
                 
                 ### 🃏 뽑힌 카드: [기발하고 웃긴 카드 이름]
                 * **카드 설명:** 이 카드가 어떤 슬프거나 웃긴 상황인지 재치 있게 1~2줄로 묘사
@@ -97,7 +103,7 @@ if submit_btn:
                 user_message = f"이름: {name} / 카테고리: {category} / 고민: {worry}"
                 
                 completion = client.chat.completions.create(
-                    model="openai/gpt-oss-20b",
+                    model="openai/gpt-oss-20b", # 초고속 최신 안정화 모델
                     messages=[
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_message}
@@ -108,18 +114,20 @@ if submit_btn:
                 
                 raw_result = completion.choices[0].message.content.strip()
                 
-                # [CARD_NAME_EN] 파트와 본문 파트 분리 파싱
-                card_name_en = "mystical tarot card"
-                if "[CARD_NAME_EN]:" in raw_result:
-                    parts = raw_result.split("[CARD_NAME_EN]:")
-                    sub_parts = parts[1].split("###")
-                    card_name_en = sub_parts[0].strip()
-                    main_result = "###" + "###".join(sub_parts[1:])
-                else:
-                    main_result = raw_result
+                # 안전한 정규표현식 파싱으로 영어 이미지 프롬프트 분리
+                image_prompt = "mystical tarot card"
+                main_result = raw_result
                 
-                # 팝업 모달 실행 (추출한 영어 프롬프트를 넘겨 이미지 생성 연동)
-                show_tarot_modal(name, main_result, card_name_en)
+                img_match = re.search(r"\[IMAGE_PROMPT\]:\s*(.*?)(?=\n|---|###|$)", raw_result, re.DOTALL)
+                if img_match:
+                    image_prompt = img_match.group(1).strip().replace("(", "").replace(")", "")
+                    # 본문에서 이미지 프롬프트 파트 제거하여 깔끔한 마크다운만 남기기
+                    main_result = re.sub(r"\[IMAGE_PROMPT\]:.*?(?=---|###)", "", raw_result, flags=re.DOTALL).strip()
+                    if main_result.startswith("---"):
+                        main_result = main_result[3:].strip()
+                
+                # 팝업 모달 실행
+                show_tarot_modal(name, main_result, image_prompt)
                 
             except Exception as e:
                 st.error(f"에러가 발생했습니다: {e}")
